@@ -7,8 +7,10 @@ namespace K13A.TSMP
     {
         private const int SymbolModeRgb16 = 5;
 
-        [Range(1, 8)] public int rBits = 4;
-        [Range(1, 8)] public int gBits = 4;
+        [Tooltip("Sender red bits. The wire color range cannot distinguish 256 levels.")]
+        [Range(1, 7)] public int rBits = 4;
+        [Tooltip("Sender green bits. The wire color range cannot distinguish 256 levels.")]
+        [Range(1, 7)] public int gBits = 4;
         [Range(1, 4)] public int bBits = 4;
         public bool localRefine = true;
         [Range(1, 3)] public int refineRadius = 2;
@@ -44,8 +46,7 @@ namespace K13A.TSMP
         {
             int activeWidthBlocks = FrameCapacity.GetActiveWidthBlocks(width, blockSize);
             int activeHeightBlocks = FrameCapacity.GetActiveHeightBlocks(height, blockSize);
-            int payloadRows = Mathf.Max(0, activeHeightBlocks - GetPayloadStartRow(width, blockSize) - Luma4Raster.ReservedEndRows);
-            return activeWidthBlocks * payloadRows * GetTotalBits() / 8;
+            return GetSenderCapacity(activeWidthBlocks, activeHeightBlocks);
         }
 
         public override int GetPayloadBlocksForBytes(int byteCount) => (byteCount * 8 + GetTotalBits() - 1) / GetTotalBits();
@@ -59,8 +60,14 @@ namespace K13A.TSMP
 
         public override bool TryWriteFrameBuffered(Texture2D texture, int blockSize, byte[] headerBytes, byte[] payloadBytes, ref Color32[] pixels, out string error)
         {
-            if (!ValidateFrame(texture, blockSize, headerBytes, payloadBytes, out error))
+            // ValidateRasterFrame checks sender capacity for every payload. An empty payload also fits zero capacity.
+            if (!ValidateRasterFrame(texture, blockSize, headerBytes, payloadBytes, out error)
+                || (payloadBytes.Length == 0 && !SupportsSenderLevels()))
+            {
+                if (!SupportsSenderLevels())
+                    error = "RGB16 sender red and green channels support up to 7 bits. Select a value from 1 to 7.";
                 return false;
+            }
 
             pixels = FrameRaster.EnsureClearedPixels(pixels, texture.width, texture.height);
             Luma4Raster.WriteBaseRegions(pixels, texture.width, texture.height, blockSize, headerBytes);
@@ -122,11 +129,6 @@ namespace K13A.TSMP
             if (material.HasProperty("_GBits")) material.SetFloat("_GBits", Mathf.Clamp(gBits, 1, 8));
             if (material.HasProperty("_BBits")) material.SetFloat("_BBits", Mathf.Clamp(bBits, 1, 4));
             if (material.HasProperty("_RefineRadius")) material.SetFloat("_RefineRadius", Mathf.Clamp(refineRadius, 1, 3));
-        }
-
-        private bool ValidateFrame(Texture2D texture, int blockSize, byte[] headerBytes, byte[] payloadBytes, out string error)
-        {
-            return ValidateRasterFrame(texture, blockSize, headerBytes, payloadBytes, out error);
         }
 
         private void WriteCalibration(Color32[] pixels, int width, int height, int blockSize)
@@ -229,8 +231,7 @@ namespace K13A.TSMP
         {
             int activeWidthBlocks = GetEncoderActiveWidthBlocks(width, blockSize);
             int activeHeightBlocks = GetEncoderActiveHeightBlocks(height, blockSize);
-            int payloadRows = Mathf.Max(0, activeHeightBlocks - GetEncoderPayloadStartRow(width, blockSize) - 1);
-            return activeWidthBlocks * payloadRows * GetTotalBitsUdon() / 8;
+            return GetSenderCapacity(activeWidthBlocks, activeHeightBlocks);
         }
 
         public override int GetEncoderCodecOptionByteCount()
@@ -257,18 +258,20 @@ namespace K13A.TSMP
         {
             int activeWidthBlocks = GetEncoderActiveWidthBlocks(width, blockSize);
             int activeHeightBlocks = GetEncoderActiveHeightBlocks(height, blockSize);
-            if (pixels == null || payloadBytes == null || activeWidthBlocks <= 0 || activeHeightBlocks <= 0)
+            int r = Mathf.Max(1, rBits);
+            int g = Mathf.Max(1, gBits);
+            // Both normalized bit depths must fit in the low three bits, even on a direct write.
+            if (pixels == null || payloadBytes == null || activeWidthBlocks <= 0 || activeHeightBlocks <= 0 || (r | g) > 7)
                 return false;
 
-            int r = Mathf.Clamp(rBits, 1, 8);
-            int g = Mathf.Clamp(gBits, 1, 8);
             int b = Mathf.Clamp(bBits, 1, 4);
             int rCount = 1 << r;
             int gCount = 1 << g;
             int bCount = 1 << b;
             int blockCursor = 5 * activeWidthBlocks;
             bool pixelsAreBlocks = encoderPixelsAreBlocks;
-            EnsureEncoderLevels(r, g, b);
+            if (_cachedEncoderRBits != r || _cachedEncoderGBits != g || _cachedEncoderBBits != b)
+                EnsureEncoderLevels(r, g, b);
 
             if (pixelsAreBlocks)
             {
@@ -623,12 +626,26 @@ namespace K13A.TSMP
             }
         }
 
-        private int GetTotalBitsUdon()
+#endif
+
+        private int GetSenderCapacity(int activeWidthBlocks, int activeHeightBlocks)
         {
-            return Mathf.Clamp(rBits, 1, 8) + Mathf.Clamp(gBits, 1, 8) + Mathf.Clamp(bBits, 1, 4);
+            if (!SupportsSenderLevels() || activeWidthBlocks <= 0)
+                return 0;
+
+            int r = Mathf.Max(1, rBits);
+            int g = Mathf.Max(1, gBits);
+            int b = Mathf.Clamp(bBits, 1, 4);
+            int calibrationSymbols = (1 << r) + (1 << g) + (1 << b);
+            int calibrationRows = (calibrationSymbols + activeWidthBlocks - 1) / activeWidthBlocks;
+            int payloadRows = Mathf.Max(0, activeHeightBlocks - Luma4Raster.PayloadStartRow - calibrationRows - Luma4Raster.ReservedEndRows);
+            return activeWidthBlocks * payloadRows * (r + g + b) / 8;
         }
 
-#endif
+        private bool SupportsSenderLevels()
+        {
+            return rBits <= 7 && gBits <= 7;
+        }
 
         private int GetCalibrationSymbolCount()
         {

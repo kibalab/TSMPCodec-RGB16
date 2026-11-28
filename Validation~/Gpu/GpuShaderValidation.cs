@@ -110,7 +110,14 @@ public sealed class GpuShaderValidation : MonoBehaviour
                 Set(codec,"rBits",bits[0]);Set(codec,"gBits",bits[1]);Set(codec,"bBits",bits[2]);
                 byte[] payload = Enumerable.Range(0,1027).Select(i=>(byte)(i*73+19)).ToArray();
                 var source = new Texture2D(1280,720,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point};
-                if(!codec.TryWriteFrame(source,8,new byte[56],payload,out string error)) throw new Exception(error);
+                if (bits[0] == 8 || bits[1] == 8)
+                {
+                    if (codec.TryWriteFrame(source, 8, new byte[56], payload, out _))
+                        throw new Exception("RGB16 accepted an ambiguous eight-bit sender profile.");
+                    WriteLegacy884Fixture(source, payload);
+                }
+                else if (!codec.TryWriteFrame(source, 8, new byte[56], payload, out string error))
+                    throw new Exception(error);
                 var noisy = Noise(source);
                 var flat = new Texture2D(1280,720,TextureFormat.RGBAFloat,false,true){filterMode=FilterMode.Point};
                 flat.SetPixels(Enumerable.Repeat(new Color(.314159f,.314159f,.314159f,1),1280*720).ToArray());flat.Apply(false,false);
@@ -146,6 +153,44 @@ public sealed class GpuShaderValidation : MonoBehaviour
         Object.Destroy(instance);
         results.Add("GPU output cases="+checks);
         results.Add("Existing low-bit packing or eight-bit-channel quantization round-trip failures="+baselineRoundTripFailures);
+    }
+
+    static void WriteLegacy884Fixture(Texture2D source, byte[] payload)
+    {
+        const int blockSize = 8;
+        int width = source.width;
+        int height = source.height;
+        int columns = width / blockSize;
+        int cursor = Luma4Raster.PayloadStartRow * columns;
+        var pixels = FrameRaster.CreateClearedPixels(width, height);
+        Luma4Raster.WriteBaseRegions(pixels, width, height, blockSize, new byte[FrameHeader.Size]);
+        for (int channel = 0; channel < 3; channel++)
+        {
+            int levels = channel == 2 ? 16 : 256;
+            for (int i = 0; i < levels; i++)
+            {
+                Color32 color = new Color32(128, 128, 128, 255);
+                color[channel] = LegacyLevel(i, levels - 1);
+                FrameRaster.WriteColorBlockAtIndex(pixels, width, height, blockSize, cursor++, color);
+            }
+        }
+
+        cursor = ((cursor + columns - 1) / columns) * columns;
+        for (int offset = 0; offset < payload.Length * 8; offset += 20)
+        {
+            int symbol = (int)FrameRaster.ReadBits(payload, payload.Length, offset, 20);
+            var color = new Color32(LegacyLevel(symbol & 255, 255), LegacyLevel((symbol >> 8) & 255, 255),
+                LegacyLevel((symbol >> 16) & 15, 15), 255);
+            FrameRaster.WriteColorBlockAtIndex(pixels, width, height, blockSize, cursor++, color);
+        }
+        FrameRaster.WriteEndMarker(pixels, width, height, blockSize);
+        source.SetPixels32(pixels);
+        source.Apply(false, false);
+    }
+
+    static byte LegacyLevel(int index, int maximum)
+    {
+        return (byte)(24 + (index * 208 + maximum / 2) / maximum);
     }
 
     static Texture2D Noise(Texture2D source)
