@@ -106,6 +106,8 @@ public static class CodecSupportValidation
         var codec = clone.GetComponent<TSMPCodec>();
         try
         {
+            if (CodecName == "RGB16")
+                TestSenderProfiles(codec);
             int variants = CodecName == "RGB16" ? 4 : CodecName == "Color256" ? 3 : 1;
             for (int variant = 0; variant < variants; variant++)
             {
@@ -134,6 +136,58 @@ public static class CodecSupportValidation
             }
         }
         finally { Object.DestroyImmediate(clone); }
+    }
+
+    private static void TestSenderProfiles(TSMPCodec codec)
+    {
+        var texture = new Texture2D(320, 160, TextureFormat.RGBA32, false, true);
+        var smaller = new Texture2D(320, 144, TextureFormat.RGBA32, false, true);
+        var header = new byte[FrameHeader.Size];
+        var payload = new byte[] { 0x23, 0x7f, 0xe1, 0x42 };
+        Color32[] pixels = null;
+        Material originalMaterial = codec.GetDecodeMaterial(2);
+        var legacyMaterial = new Material(originalMaterial);
+        try
+        {
+            SetOption(codec, "rBits", 7);
+            SetOption(codec, "gBits", 7);
+            SetOption(codec, "bBits", 4);
+            Check(codec.TryWriteFrameBuffered(texture, 8, header, payload, ref pixels, out string error), "Seven-bit raster: " + error);
+            var first = pixels;
+            Check(codec.TryWriteFrameBuffered(texture, 8, header, Array.Empty<byte>(), ref pixels, out error), "Empty buffered frame: " + error);
+            Check(ReferenceEquals(first, pixels), "Fixed dimensions reuse the raster buffer");
+            Check(codec.TryWriteFrame(texture, 8, header, Array.Empty<byte>(), out error), "Empty one-shot frame: " + error);
+            Check(texture.GetPixels32().SequenceEqual(pixels), "Shrinking payload clears the old pixels");
+            Check(codec.TryWriteFrameBuffered(smaller, 8, header, payload, ref pixels, out error), "Resized buffered frame: " + error);
+            Check(pixels.Length == smaller.width * smaller.height && !ReferenceEquals(first, pixels), "Resized raster replaces its buffer");
+            var expected = smaller.GetPixels32();
+            foreach (string channel in new[] { "rBits", "gBits" })
+            {
+                SetOption(codec, channel, 8);
+                Check(codec.GetPayloadCapacityBytes(smaller.width, smaller.height, 8) == 0, "Ambiguous profile advertises zero capacity");
+                Check(!codec.TryWriteFrame(smaller, 8, header, payload, out error) && !string.IsNullOrEmpty(error), "One-shot sender rejects " + channel);
+                Check(!codec.TryWriteFrameBuffered(smaller, 8, header, payload, ref pixels, out error), "Buffered sender rejects " + channel);
+                Check(!codec.TryWriteFrame(smaller, 8, header, Array.Empty<byte>(), out error), "Empty one-shot rejects " + channel);
+                Check(!codec.TryWriteFrameBuffered(smaller, 8, header, Array.Empty<byte>(), ref pixels, out error), "Empty buffered write rejects " + channel);
+                Check(expected.SequenceEqual(smaller.GetPixels32()) && expected.SequenceEqual(pixels), "Rejected write preserves pixels");
+                SetOption(codec, channel, 7);
+                Check(codec.TryWriteFrameBuffered(smaller, 8, header, payload, ref pixels, out error)
+                    && expected.SequenceEqual(smaller.GetPixels32()), "Corrected sender retries " + channel);
+            }
+            SetOption(codec, "variableByteDecodeMaterial", legacyMaterial);
+            codec.activeWidthBlocks = 40;
+            codec.codecOptionBytes = new byte[] { 8, 8, 4, 0, 1 };
+            codec.ApplyDecodeOptions();
+            Check(codec.selectedDecodeMaterial == legacyMaterial && codec.payloadStartRow == 19
+                && legacyMaterial.GetFloat("_RBits") == 8 && legacyMaterial.GetFloat("_GBits") == 8, "Legacy 8/8/4 decoder layout");
+        }
+        finally
+        {
+            SetOption(codec, "variableByteDecodeMaterial", originalMaterial);
+            Object.DestroyImmediate(legacyMaterial);
+            Object.DestroyImmediate(smaller);
+            Object.DestroyImmediate(texture);
+        }
     }
 
     private static void DecodeRaster(TSMPCodec codec, Texture source, byte[] expected)
@@ -290,6 +344,19 @@ public static class CodecSupportValidation
                         throw new InvalidOperationException("Udon/native pixel mismatch at block " + block + " mode=" + mode);
                 }
                 Debug.Log("[CodecValidation] PASS Udon/native payload parity, block texture=" + (mode == 1));
+            }
+            if (CodecName == "RGB16")
+            {
+                foreach (string channel in new[] { "rBits", "gBits" })
+                {
+                    Set(program, channel, 8);
+                    Call(program, vm, nameof(TSMPCodec.OnTSMPEncoderQuery));
+                    query = (int[])program.Heap.GetHeapVariable(program.SymbolTable.GetAddressFromSymbol("encoderQueryValues"));
+                    Check(query[EncoderCodecRuntime.QueryPayloadCapacityBytes] == 0, "VM refuses capacity with eight-bit " + channel);
+                    Call(program, vm, nameof(TSMPCodec.OnTSMPEncoderWritePayload));
+                    Check(!(bool)program.Heap.GetHeapVariable(program.SymbolTable.GetAddressFromSymbol("encoderWriteResult")), "VM refuses write with eight-bit " + channel);
+                    Set(program, channel, 7);
+                }
             }
         }
         finally { Object.DestroyImmediate(backing.gameObject); }
