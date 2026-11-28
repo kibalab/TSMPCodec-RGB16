@@ -53,10 +53,16 @@ namespace K13A.TSMP
 
         public override bool TryWriteFrame(Texture2D texture, int blockSize, byte[] headerBytes, byte[] payloadBytes, out string error)
         {
+            Color32[] pixels = null;
+            return TryWriteFrameBuffered(texture, blockSize, headerBytes, payloadBytes, ref pixels, out error);
+        }
+
+        public override bool TryWriteFrameBuffered(Texture2D texture, int blockSize, byte[] headerBytes, byte[] payloadBytes, ref Color32[] pixels, out string error)
+        {
             if (!ValidateFrame(texture, blockSize, headerBytes, payloadBytes, out error))
                 return false;
 
-            Color32[] pixels = FrameRaster.CreateClearedPixels(texture.width, texture.height);
+            pixels = FrameRaster.EnsureClearedPixels(pixels, texture.width, texture.height);
             Luma4Raster.WriteBaseRegions(pixels, texture.width, texture.height, blockSize, headerBytes);
             WriteCalibration(pixels, texture.width, texture.height, blockSize);
             WritePayload(pixels, texture.width, texture.height, blockSize, payloadBytes, payloadBytes.Length);
