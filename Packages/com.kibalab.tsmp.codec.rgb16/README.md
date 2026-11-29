@@ -5,11 +5,12 @@ TSMP 用の RGB16 codec パッケージです。RGB チャンネルを使い、L
 ## 要件
 
 - TSMP Core: https://github.com/kibalab/TSMP-Core
-- `com.kibalab.tsmp.core` 1.0.0 以降
+- `com.kibalab.tsmp.core` 1.2.0-beta.1
+- `com.kibalab.tsmp.codec.luma4` 1.1.1-beta.1
 - Unity 2022.3
 - VRChat で使用する場合のみ Worlds SDK 3.9.0 以降が必要です。通常の Unity には不要です。
 
-通常の Unity では Unity Package Manager で Core 1.0.0 以降、基本 codec の Luma4、この codec をインストールします。ローカル checkout は各 package.json を Add package from disk で追加できます。VRCSDK は不要です。UPM は Core 1.0.0 を指定し、VPM は Core 1.0.0 以降を許可します。
+通常の Unity では、Unity Package Manager の **Add package from disk** で Core 1.2.0-beta.1、Luma4 1.1.1-beta.1、RGB16 2.2.0-beta.1 の `package.json` を順に追加します。
 
 ## 使い方
 
@@ -24,10 +25,10 @@ TSMP Core と一緒にこのパッケージをインストールし、Core の `
 
 ## リリース状態
 
-[RGB16 2.1.0](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.1.0) は受信処理を改善した正式版です。Core 1.1.0 と Luma4 1.1.0 の組み合わせ を推奨します。Core 1.0.0 も引き続き使用でき、送信フォーマットに変更はありません。
+[RGB16 2.2.0-beta.1](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.2.0-beta.1)では新規送信時の R/G は各 7 ビットまでで、既存の 8 ビット映像も受信できます。直前の正式版は [RGB16 2.1.0](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.1.0) です。
 
 ## 準備 API の互換性
 
-このリリースには Core 1.0.0 以降 とそのコーデック準備・出力 API が必要です。コーデックをインストールする前に Core を更新してください。準備マテリアルがない場合は従来のシェーダー経路を使用できますが、互換性のない Core API を補うことはできません。
+このリリースには Core 1.2.0-beta.1 のコーデック準備・出力 API が必要です。コーデックをインストールする前に Core を更新してください。準備マテリアルがない場合は従来のシェーダー経路を使用できますが、互換性のない Core API を補うことはできません。
 
-UPM は Core 1.0.0、VPM は Core >=1.0.0 を指定します。ローカル/ディスクまたは Git インストールでは、プロジェクトの依存関係に Core も直接指定してください。パッケージのメタデータだけでは UPM は GitHub から Core を取得しません。VRChat Worlds SDK は VPM のみの依存関係です。
+UPM と VPM はどちらも上記のベータ版を指定します。ローカルまたは Git からインストールする場合は、プロジェクトの依存関係に Core と Luma4 を直接指定してください。VRChat Worlds SDK は VPM のみの依存関係です。

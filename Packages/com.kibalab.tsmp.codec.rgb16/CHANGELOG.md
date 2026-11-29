@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0-beta.1
+
+- Reuse the native frame buffer and opt into Core's block-grid rendering and header option reuse.
+- Limit new R/G sender profiles to 1–7 bits and B to 1–4 bits. Older recordings keep their 8-bit R/G receive path.
+- Refresh the bundled Udon program and descriptor to match the source and Core's codec fields.
+
 ## 2.1.0
 
 - Read each symbol once when assembling up to four output bytes. Handle variable bit depths, symbols smaller than one byte, and partial output groups without assuming 16 bits per block.

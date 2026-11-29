@@ -15,7 +15,8 @@ RGB16 records TSMP symbols through RGB channels at higher density than Luma4. It
 ## Requirements
 
 - TSMP Core: https://github.com/kibalab/TSMP-Core
-- `com.kibalab.tsmp.core` 1.0.0 or newer
+- `com.kibalab.tsmp.core` 1.2.0-beta.1
+- `com.kibalab.tsmp.codec.luma4` 1.1.1-beta.1
 - Unity 2022.3
 - VRChat Worlds SDK 3.9.0 or newer only for VRChat; not required in ordinary Unity
 
@@ -24,12 +25,12 @@ RGB16 records TSMP symbols through RGB channels at higher density than Luma4. It
 Add the VPM repository in VRChat Creator Companion.
 
 ```text
-https://vpm.kiba.red/
+https://vpm.kiba.red/index.json
 ```
 
-Then install `TSMP Core` and `TSMP Codec RGB16`.
+Enable **Show Pre-Release Packages** in VCC Settings → Packages and install RGB16 2.2.0-beta.1. VPM installs the required beta dependencies listed above.
 
-For ordinary Unity, install Core 1.0.0 or newer, the default Luma4 codec and this codec through Unity Package Manager. For a local checkout, use Add package from disk on each package.json; VRCSDK is not required. UPM uses an exact Core 1.0.0 dependency; VPM accepts Core 1.0.0 or newer.
+For ordinary Unity, use Unity Package Manager's **Add package from disk** to install Core 1.2.0-beta.1, Luma4 1.1.1-beta.1, and RGB16 2.2.0-beta.1 from their respective `package.json` files.
 
 ## Usage
 
@@ -41,7 +42,7 @@ For new transmissions, set `rBits` and `gBits` to 1–7 and `bBits` to 1–4. Th
 
 ## Release Status
 
-[RGB16 2.1.0](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.1.0) is a stable receiver update. Recommended: Core 1.1.0 and Luma4 1.1.0. Core 1.0.0 remains supported; the sender wire format is unchanged.
+[RGB16 2.2.0-beta.1](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.2.0-beta.1) limits new transmissions to 7 bits per R/G channel and can receive existing 8-bit recordings. The previous stable release is [RGB16 2.1.0](https://github.com/kibalab/TSMPCodec-RGB16/releases/tag/v2.1.0).
 
 ## License
 
@@ -49,6 +50,6 @@ MIT License. Copyright (c) 2026 KIBA_Labs.
 
 ## Preparation API compatibility
 
-This release requires Core 1.0.0 or newer and its codec preparation/output APIs. Update Core before installing this codec. Missing preparation materials can select the legacy shader path, but cannot compensate for an incompatible Core API.
+This release requires Core 1.2.0-beta.1 and its codec preparation/output APIs. Update Core before installing this codec. Missing preparation materials can select the legacy shader path, but cannot compensate for an incompatible Core API.
 
-UPM uses Core 1.0.0; VPM accepts Core >=1.0.0. Local/disk or Git installs must supply Core directly in the project's dependencies; package metadata does not tell UPM to fetch Core from GitHub. VRChat Worlds SDK remains a VPM-only dependency.
+Both UPM and VPM require the exact beta versions listed above. For a local or Git install, specify Core and Luma4 directly in the Unity project's dependencies. The VRChat Worlds SDK remains a VPM-only dependency.
