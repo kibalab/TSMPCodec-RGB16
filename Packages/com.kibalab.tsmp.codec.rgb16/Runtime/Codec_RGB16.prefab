@@ -47,6 +47,7 @@ MonoBehaviour:
   codecId: 5
   displayName: RGB16
   supportsNativeBlockRaster: 1
+  supportsNativeEncoderOptionBytes: 1
   codecOptionBytes: 
   activeWidthBlocks: 0
   calibrationStartBlock: 0

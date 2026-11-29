@@ -234,6 +234,9 @@ namespace K13A.TSMP
             return GetSenderCapacity(activeWidthBlocks, activeHeightBlocks);
         }
 
+#endif
+
+#if UDONSHARP || !COMPILER_UDONSHARP
         public override int GetEncoderCodecOptionByteCount()
         {
             return 5;
@@ -254,6 +257,9 @@ namespace K13A.TSMP
             return 0;
         }
 
+#endif
+
+#if UDONSHARP
         public override bool WriteEncoderPayload(Color32[] pixels, int width, int height, int blockSize, byte[] payloadBytes, int payloadByteCount)
         {
             int activeWidthBlocks = GetEncoderActiveWidthBlocks(width, blockSize);
